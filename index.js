@@ -1,153 +1,157 @@
 require("dotenv").config();
 
 const express = require("express");
-const app = express();
 const cors = require("cors");
 const path = require("path");
 const mongoose = require("mongoose");
 
+const app = express();
+
+// ================================
+// Middleware
+// ================================
+
 app.use(cors());
 
-app.use(express.static("public"));
-app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
 
+// Public folder
+app.use(express.static(path.join(__dirname, "public")));
 
+// ================================
 // MongoDB
-mongoose.connect(process.env.MONGO_URI)
-    .then(() => {
-        console.log("MongoDB Connected Successfully");
-    })
-    .catch((err) => {
-        console.log("MongoDB Error:", err);
-    });
+// ================================
 
+const MONGO_URI = process.env.MONGO_URI;
 
+if (!MONGO_URI) {
+    console.error("ERROR: MONGO_URI environment variable is missing.");
+} else {
+    mongoose
+        .connect(MONGO_URI)
+        .then(() => {
+            console.log("MongoDB Connected Successfully");
+        })
+        .catch((error) => {
+            console.error("MongoDB Connection Error:", error);
+        });
+}
+
+// ================================
 // Schema
-const userSchema = new mongoose.Schema({
-    uri: {
-        type: String,
-        required: true
+// ================================
+
+const userSchema = new mongoose.Schema(
+    {
+        uri: {
+            type: String,
+            required: true,
+            trim: true
+        }
+    },
+    {
+        timestamps: true
     }
+);
+
+// Collection/model
+const Version = mongoose.model("Version", userSchema);
+
+// ================================
+// Health Check
+// ================================
+
+app.get("/health", (req, res) => {
+    res.status(200).json({
+        status: "OK",
+        message: "Server is running"
+    });
 });
 
-
-// Model
-const Verson = mongoose.model("Verson", userSchema);
-
-
-// =====================================
+// ================================
 // GET /
-// Normally app open hone par
-// existing URI par redirect
-// =====================================
+//
+// Existing URI ko redirect karega
+// ================================
 
 app.get("/", async (req, res) => {
-
     try {
+        const data = await Version.findOne();
 
-        const finddata = await Verson.findOne();
-
-        if (!finddata) {
+        if (!data) {
             return res.status(404).send("Database mein URI nahi hai.");
         }
 
-        // Existing URI
-        res.redirect(finddata.uri);
+        return res.redirect(data.uri);
 
     } catch (error) {
+        console.error("GET / Error:", error);
 
-        console.error(error);
-
-        res.status(500).send("Server Error");
-
+        return res.status(500).send("Server Error");
     }
-
 });
 
-
-// =====================================
+// ================================
 // POST /
-// URI diya → CREATE ya UPDATE
-// =====================================
+//
+// URI milega -> Create/Update
+// ================================
 
 app.post("/", async (req, res) => {
-
     try {
-
         const { uri } = req.body;
 
-
-        // Agar URI pass nahi kiya
+        // URI nahi mila
         if (!uri) {
+            const data = await Version.findOne();
 
-            const finddata = await Verson.findOne();
-
-            if (!finddata) {
+            if (!data) {
                 return res.status(404).send(
                     "Database mein URI nahi hai."
                 );
             }
 
-            // Purane URI par redirect
-            return res.redirect(finddata.uri);
+            return res.redirect(data.uri);
         }
 
+        // Existing record check
+        let data = await Version.findOne();
 
-        // Existing data check
-        let finddata = await Verson.findOne();
+        if (data) {
+            // Existing URI update
+            data.uri = uri;
 
+            await data.save();
 
-        if (finddata) {
-
-            // ==========================
-            // DATA EXIST → UPDATE
-            // ==========================
-
-            finddata.uri = uri;
-
-            await finddata.save();
-
-            console.log("URI Updated");
-
+            console.log("URI Updated Successfully");
         } else {
-
-            // ==========================
-            // DATA NAHI → CREATE
-            // ==========================
-
-            finddata = await Verson.create({
+            // New URI create
+            data = await Version.create({
                 uri: uri
             });
 
-            console.log("URI Created");
-
+            console.log("URI Created Successfully");
         }
 
-
         // New URI par redirect
-        res.redirect(finddata.uri);
-
+        return res.redirect(data.uri);
 
     } catch (error) {
+        console.error("POST / Error:", error);
 
-        console.error(error);
-
-        res.status(500).json({
+        return res.status(500).json({
+            success: false,
             message: "URL operation failed"
         });
-
     }
-
 });
 
-
-// =====================================
+// ================================
 // Version Control Page
-// =====================================
+// ================================
 
 app.get("/versoncontrol", (req, res) => {
-
     res.sendFile(
         path.join(
             __dirname,
@@ -155,20 +159,22 @@ app.get("/versoncontrol", (req, res) => {
             "versoncontrollink.html"
         )
     );
-
 });
 
+// ================================
+// 404 Handler
+// ================================
 
-// =====================================
+app.use((req, res) => {
+    res.status(404).send("Page not found");
+});
+
+// ================================
 // Server
-// =====================================
+// ================================
 
 const PORT = process.env.PORT || 3000;
 
-app.listen(PORT, () => {
-
-    console.log(
-        `Server running on http://localhost:${PORT}`
-    );
-
+app.listen(PORT, "0.0.0.0", () => {
+    console.log(`Server running on port ${PORT}`);
 });
