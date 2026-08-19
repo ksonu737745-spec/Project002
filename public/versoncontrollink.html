@@ -11,6 +11,10 @@
 
 <meta name="theme-color" content="#2563eb">
 
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#2563eb">
+<link rel="icon" type="image/png" href="/icon-512.png">
+
 
     <link rel="stylesheet"
         href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
@@ -252,7 +256,23 @@ if ("serviceWorker" in navigator) {
 
 };
 
+
     </script>
+
+
+<script>
+if ("serviceWorker" in navigator) {
+    window.addEventListener("load", function () {
+        navigator.serviceWorker.register("/sw.js")
+            .then(function () {
+                console.log("RK Services PWA Service Worker registered");
+            })
+            .catch(function (error) {
+                console.error("Service Worker registration failed:", error);
+            });
+    });
+}
+</script>
 
 </body>
 

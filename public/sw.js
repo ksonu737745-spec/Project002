@@ -1,8 +1,8 @@
 const CACHE_NAME = "rk-services-v2";
-
 const APP_FILES = [
     "/versoncontrollink.html",
     "/manifest.json",
+    "/icon-192.png",
     "/icon-512.png"
 ];
 
